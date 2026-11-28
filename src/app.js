@@ -1,6 +1,7 @@
 import express, { json } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import ApiError from "./utils/ApiError.js";
 
 const app = express();
 
@@ -20,7 +21,14 @@ app.use(express.static("public"));
 app.use(cookieParser());
 
 import userRouter from "./routes/user.routes.js";
+import { errorHandler } from "./middlewares/errorhandler.middleware.js";
 
 app.use("/api/v1/users", userRouter);
+
+app.use((req, res, next) => {
+  next(new ApiError(404, `Route not found: ${req.method} ${req.originalUrl}`));
+});
+
+app.use(errorHandler);
 
 export { app };
