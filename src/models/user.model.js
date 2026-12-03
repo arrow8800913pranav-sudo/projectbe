@@ -45,6 +45,8 @@ const userSchema = new Schema(
     refreshToken: {
       type: String,
     },
+    resetPasswordToken: String,
+    ResetPasswordTokenExpiresAt: Date,
   },
   { timeStamps: true }
 );
@@ -55,6 +57,9 @@ userSchema.pre("save", async function () {
 });
 
 userSchema.methods.isPasswordCorrect = async function (password) {
+  if (!password || !this?.password) {
+    throw new ApiError(400, "Password or stored hash is missing");
+  }
   return await bcrypt.compare(password, this.password);
 };
 

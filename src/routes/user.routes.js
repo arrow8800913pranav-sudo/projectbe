@@ -4,10 +4,12 @@ import {
   getCurrentUser,
   getUserChannelDetails,
   getWatchHistory,
+  initiateFrogotPassword,
   loginUser,
   logoutUser,
   refreshAccessToken,
   registerUser,
+  resetFrogotPassword,
   updateAvatar,
   updateCoverImage,
   updateUserDetails,
@@ -29,6 +31,10 @@ router.route("/register").post(
 );
 
 router.route("/login").post(loginUser);
+
+router.route("/forgot-password/:email").get(initiateFrogotPassword);
+
+router.route("/reset-password/:rawToken").post(resetFrogotPassword);
 
 //Secured routes
 router.route("/logout").post(verifyJWT, logoutUser);

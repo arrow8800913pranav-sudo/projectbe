@@ -4,6 +4,7 @@ import { User } from "../models/user.model.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
+import crypto from "node:crypto";
 
 const options = {
   secure: true,
@@ -43,8 +44,6 @@ const registerUser = asyncHandler(async (req, res) => {
   if (existingUser) {
     throw new ApiError(409, "Email or username already exists");
   }
-  console.log("[Controller]: req value: ", req);
-  console.log("[Controller]: req.files value: ", req.files);
   console.log("[Controller]: req.files?.avatar: ", req.files?.avatar);
 
   const avatarLocalPath = req.files?.avatar?.[0]?.path;
@@ -82,7 +81,7 @@ const registerUser = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(201, createdUser, "User created successfully"));
+    .json(new ApiResponse(201, "User created successfully", createdUser));
 });
 
 const loginUser = asyncHandler(async (req, res) => {
@@ -122,11 +121,11 @@ const loginUser = asyncHandler(async (req, res) => {
     .cookie("accessToken", accessToken, options)
     .cookie("refreshToken", refreshToken, options)
     .json(
-      new ApiResponse(
-        200,
-        { user: loggedInUser, accessToken, refreshToken },
-        "User login successfull"
-      )
+      new ApiResponse(200, "User login successfull", {
+        user: loggedInUser,
+        accessToken,
+        refreshToken,
+      })
     );
 });
 
@@ -152,7 +151,7 @@ const logoutUser = asyncHandler(async (req, res) => {
     .status(200)
     .clearCookie("accessToken", options)
     .clearCookie("refreshToken", options)
-    .json(new ApiResponse(200, {}, "User logout successfull"));
+    .json(new ApiResponse(200, "User logout successfull", {}));
 });
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
@@ -188,11 +187,10 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       .cookie("accessToken", accessToken, options)
       .cookie("refreshToken", newRefreshToken, options)
       .json(
-        new ApiResponse(
-          200,
-          { accessToken, refreshToken: newRefreshToken },
-          "Session renewed successfully"
-        )
+        new ApiResponse(200, "Session renewed successfully", {
+          accessToken,
+          refreshToken: newRefreshToken,
+        })
       );
   } catch (error) {
     throw new ApiError(401, "Invalid refresh token");
@@ -201,6 +199,10 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
 const changeCurrentPassword = asyncHandler(async (req, res) => {
   const { oldPassword, newPassword } = req.body;
+  if (!oldPassword || !newPassword) {
+    throw new ApiError(400, "Both Old and new passwords are required");
+  }
+
   const user = await User.findById(req.user?._id);
   const isPasswordCorrect = await user.isPasswordCorrect(oldPassword);
 
@@ -213,23 +215,23 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, {}, "Password changed successfully"));
+    .json(new ApiResponse(200, "Password changed successfully", {}));
 });
 
 const getCurrentUser = asyncHandler(async (req, res) => {
   return res
     .status(200)
-    .json(new ApiResponse(200, req.user, "User details fetched successfully"));
+    .json(new ApiResponse(200, "User details fetched successfully", req.user));
 });
 
 const updateUserDetails = asyncHandler(async (req, res) => {
   const { fullname, email } = req.body;
 
-  if (!fullname && !email) {
-    throw new ApiError(400, "One of fullname and email is required");
+  if (!fullname || !email) {
+    throw new ApiError(400, "fullname and email is required");
   }
 
-  await User.findByIdAndUpdate(
+  const user = await User.findByIdAndUpdate(
     req.user?._id,
     {
       $set: { fullname, email },
@@ -239,7 +241,7 @@ const updateUserDetails = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, user, "details updated successfully"));
+    .json(new ApiResponse(200, "details updated successfully", user));
 });
 
 const updateAvatar = asyncHandler(async (req, res) => {
@@ -269,7 +271,7 @@ const updateAvatar = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, user, "Avatar image updated successfully"));
+    .json(new ApiResponse(200, "Avatar image updated successfully", user));
 });
 
 const updateCoverImage = asyncHandler(async (req, res) => {
@@ -299,7 +301,7 @@ const updateCoverImage = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, user, "Cover image updated successfully"));
+    .json(new ApiResponse(200, "Cover image updated successfully", user));
 });
 
 const getUserChannelDetails = asyncHandler(async (req, res) => {
@@ -368,7 +370,7 @@ const getUserChannelDetails = asyncHandler(async (req, res) => {
   return res
     .status(200)
     .json(
-      new ApiResponse(200, channel[0], "Channel details fetched successfully")
+      new ApiResponse(200, "Channel details fetched successfully", channel[0])
     );
 });
 
@@ -422,10 +424,84 @@ const getWatchHistory = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         200,
-        user[0].watchHistory,
-        "watch history fetched successfully"
+        "watch history fetched successfully",
+        user[0].watchHistory
       )
     );
+});
+
+const initiateFrogotPassword = asyncHandler(async (req, res) => {
+  //Retireve params
+  const { email } = req.params;
+  if (!email) {
+    throw new ApiError(400, "Email is required");
+  }
+  //Find user from DB
+  const user = await User.findOne({ email });
+  if (!user) {
+    throw new ApiError(404, "User does not exist");
+  }
+  //Generate raw token to share with client
+  const rawToken = await crypto.randomBytes(24).toString("hex");
+  if (!rawToken) {
+    console.log(`\n[Controller]\tSome issue with generating rawToken`);
+    throw new ApiError(500, "Internal server error");
+  }
+  //Hash the token for DB
+  const hashedToken = await crypto
+    .createHash("sha256")
+    .update(rawToken)
+    .digest("hex");
+  //15 minutes of expiry for DB
+  const expiredAt = Date.now() + 15 * 60 * 1000;
+  //save required to DB
+  user.resetPasswordToken = hashedToken;
+  user.ResetPasswordTokenExpiresAt = expiredAt;
+  await user.save({ validateBeforeSave: false });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Email sent for reset password", rawToken));
+});
+
+const resetFrogotPassword = asyncHandler(async (req, res) => {
+  const { rawToken } = req.params;
+  const { password } = req.body;
+
+  if (!rawToken) {
+    throw new ApiError(401, "Access unauthorized");
+  }
+  if (!password) {
+    throw new ApiError(400, "New password required");
+  }
+
+  const hashedToken = await crypto
+    .createHash("sha256")
+    .update(rawToken)
+    .digest("hex");
+  if (!hashedToken) {
+    console.log(`\n[Controller]\thashedToken value is empty`);
+  }
+
+  const user = await User.findOne({ resetPasswordToken: hashedToken });
+  if (!user) {
+    throw new ApiError(401, "Access unathorized");
+  }
+
+  if (user.ResetPasswordTokenExpiresAt < Date.now()) {
+    user.resetPasswordToken = undefined;
+    user.ResetPasswordTokenExpiresAt = undefined;
+    throw new ApiError(401, "Invalid or expired token");
+  }
+
+  user.password = password;
+  user.resetPasswordToken = undefined;
+  user.ResetPasswordTokenExpiresAt = undefined;
+  await user.save({ validateBeforeSave: false });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Reset password successful"));
 });
 
 export {
@@ -440,4 +516,6 @@ export {
   updateCoverImage,
   getUserChannelDetails,
   getWatchHistory,
+  initiateFrogotPassword,
+  resetFrogotPassword,
 };
