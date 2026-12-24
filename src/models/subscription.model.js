@@ -1,4 +1,4 @@
-import model, { Schema } from "mongoose";
+import mongoose, { Schema } from "mongoose";
 
 const subscriptionSchema = new Schema(
   {
