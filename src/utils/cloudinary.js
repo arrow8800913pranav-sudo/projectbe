@@ -10,22 +10,28 @@ cloudinary.config({
 const uploadOnCloudinary = async (localFilePath) => {
   try {
     if (!localFilePath) {
-      console.log("Error in uploading the file");
+      console.log("\n[Cloudinary]:\tError in uploading the file");
       return null;
     }
 
     const response = await cloudinary.uploader.upload(localFilePath, {
       resource_type: "auto",
     });
-    console.log("[Cloudinary]: Result from cloudinary: ", response, "\n");
-    console.log("[Cloudinary]: File has been uploaded: ", response.url);
+    console.log("\n[Cloudinary]:\tResult from cloudinary: ", response, "\n");
+    console.log("\n[Cloudinary]:\tFile has been uploaded: ", response.url);
     return response;
   } catch (error) {
-    console.log("[Cloudinary]: Error in uploading file: ", error);
+    console.log("\n[Cloudinary]:\tError in uploading file: ", error);
     if (fs.existsSync(localFilePath)) {
       fs.unlinkSync(localFilePath);
     }
     return null;
+  } finally {
+    await fs.unlinkSync(localFilePath).catch((unlinkError) => {
+      if (unlinkError.code !== "ENOENT") {
+        console.log("\n[Cloudinary]:\tFailed to delete temp file: ", unlinkError);
+      }
+    });
   }
 };
 
