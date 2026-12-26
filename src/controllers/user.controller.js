@@ -1,7 +1,10 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { User } from "../models/user.model.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import {
+  uploadOnCloudinary,
+  deleteFromCloudinary,
+} from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
@@ -44,7 +47,6 @@ const registerUser = asyncHandler(async (req, res) => {
   if (existingUser) {
     throw new ApiError(409, "Email or username already exists");
   }
-  console.log("[Controller]: req.files?.avatar: ", req.files?.avatar);
 
   const avatarLocalPath = req.files?.avatar?.[0]?.path;
   const coverLocalPath = req.files?.coverImage?.[0]?.path;
@@ -53,12 +55,12 @@ const registerUser = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Avatar is required");
   }
 
-  const avatar = await uploadOnCloudinary(avatarLocalPath);
+  const uploadedAvatar = await uploadOnCloudinary(email, avatarLocalPath);
   const coverImage = coverLocalPath
     ? await uploadOnCloudinary(coverLocalPath)
     : null;
 
-  if (!avatar) {
+  if (!uploadedAvatar) {
     throw new ApiError(400, "Avatar upload failed");
   }
 
@@ -67,7 +69,11 @@ const registerUser = asyncHandler(async (req, res) => {
     email,
     password,
     username: username.toLowerCase(),
-    avatar: avatar.url,
+    avatar: {
+      url: uploadedAvatar.url,
+      resource_type: uploadedAvatar.resource_type,
+      public_id: uploadedAvatar.public_id,
+    },
     coverImage: coverImage?.url || "",
   });
 
@@ -245,29 +251,63 @@ const updateUserDetails = asyncHandler(async (req, res) => {
 });
 
 const updateAvatar = asyncHandler(async (req, res) => {
+  //Extract and Check image locally
   const avatarLocalPath = req.file?.path;
-
+  const userId = req.user._id;
   if (!avatarLocalPath) {
     throw new ApiError(400, "Avatar file is missing");
   }
 
-  const avatar = await uploadOnCloudinary(avatarLocalPath);
-
-  if (!avatar) {
-    throw new ApiError(400, "Avatar file is missing");
+  //Find user for existing assets and email records extraction
+  const existingUser = await User.findById(userId)
+    .select("avatar email")
+    .lean();
+  if (!existingUser) {
+    throw new ApiError(404, "Error while finding the user");
   }
 
+  //Upload modified assets first and check
+  const uploadedAvatar = await uploadOnCloudinary(
+    existingUser.email,
+    avatarLocalPath
+  );
+  if (!uploadedAvatar?.url || !uploadedAvatar?.public_id) {
+    throw new ApiError(502, "Failed to upload avatar to Cloudinary");
+  }
+
+  //Update the user records in DB first
+  const avatarBody = {
+    url: uploadedAvatar.url,
+    public_id: uploadedAvatar.public_id,
+    resource_type: uploadedAvatar.resource_type,
+  };
+
   const user = await User.findByIdAndUpdate(
-    req.user._id,
+    userId,
     {
       $set: {
-        avatar: avatar.url,
+        avatar: avatarBody,
       },
     },
     {
       returnDocument: "after",
     }
-  ).select("-password");
+  ).select("avatar");
+
+  //Clean up old assets
+  const oldPublicId = existingUser.avatar.public_id;
+  const oldResourceType = existingUser.avatar.resource_type;
+
+  if (oldPublicId) {
+    const deleteOldAssetResult = await deleteFromCloudinary(
+      oldPublicId,
+      oldResourceType
+    );
+
+    if (!deleteOldAssetResult) {
+      console.log(`\n[UserController]:\tError while cleaning up old assets`);
+    }
+  }
 
   return res
     .status(200)
@@ -276,28 +316,51 @@ const updateAvatar = asyncHandler(async (req, res) => {
 
 const updateCoverImage = asyncHandler(async (req, res) => {
   const coverLocalPath = req.file?.path;
-
+  const userId = req.user._id;
   if (!coverLocalPath) {
     throw new ApiError(400, "Avatar file is missing");
   }
 
-  const cover = await uploadOnCloudinary(coverLocalPath);
-
-  if (!cover) {
-    throw new ApiError(400, "Avatar file is missing");
+  const existingUser = await User.findById(userId)
+    .select("coverImage email")
+    .lean();
+  if (!existingUser) {
+    throw new ApiError(404, "Error while finding the user");
   }
 
+  const cover = await uploadOnCloudinary(existingUser.email, coverLocalPath);
+  if (!cover.url || !cover.public_id) {
+    throw new ApiError(502, "Error in uploading the file");
+  }
+
+  const coverImageBody = {
+    url: cover.url,
+    public_id: cover.public_id,
+    resource_type: cover.resource_type,
+  };
   const user = await User.findByIdAndUpdate(
-    req.user._id,
+    userId,
     {
       $set: {
-        coverImage: cover.url,
+        coverImage: coverImageBody,
       },
     },
     {
       returnDocument: "after",
     }
-  ).select("-password");
+  ).select("coverImage");
+
+  const oldPublicId = existingUser.coverImage.public_id;
+  const oldResourceType = existingUser.coverImage.resource_type;
+  if (oldPublicId) {
+    const deleteOldAssetResult = await deleteFromCloudinary(
+      oldPublicId,
+      oldResourceType
+    );
+    if (!deleteOldAssetResult) {
+      console.log(`[UserController]:\tError while deleting old assets`);
+    }
+  }
 
   return res
     .status(200)
