@@ -6,7 +6,7 @@ import {
   updateComment,
   deleteComment,
 } from "../controllers/comment.controller.js";
-import { toggleCommentLike } from "../controllers/like.controller";
+import { toggleCommentLike } from "../controllers/like.controller.js";
 
 const router = Router();
 

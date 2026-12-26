@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import ApiError from "../utils/ApiError";
+import ApiError from "../utils/ApiError.js";
 
 const likeSchema = new Schema(
   {
@@ -58,11 +58,15 @@ likeSchema.pre("validate", function (next) {
   const targets = [this.comment, this.video, this.tweet].filter(Boolean);
 
   if (targets.length === 0) {
-    return next(new ApiError(400, "Like must reference a comment, video, or tweet."));
+    return next(
+      new ApiError(400, "Like must reference a comment, video, or tweet.")
+    );
   }
 
   if (targets.length > 1) {
-    return next(new ApiError(400, "Like cannot reference more than one target."));
+    return next(
+      new ApiError(400, "Like cannot reference more than one target.")
+    );
   }
 
   next();

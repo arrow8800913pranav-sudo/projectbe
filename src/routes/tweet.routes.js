@@ -5,7 +5,7 @@ import {
   updateTweet,
   deleteTweet,
   retrieveSubscribedTweets,
-} from "../controllers/tweet.controller.ts";
+} from "../controllers/tweet.controller.js";
 import { toggleTweetLike } from "../controllers/like.controller.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 
