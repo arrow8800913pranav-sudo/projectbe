@@ -7,32 +7,48 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-const uploadOnCloudinary = async (localFilePath) => {
+const uploadOnCloudinary = async (email, localFilePath) => {
   try {
+    console.log("\n[Cloudinary]:\tlocalFilePath: ", localFilePath);
     if (!localFilePath) {
-      console.log("\n[Cloudinary]:\tError in uploading the file");
+      console.log("\n[Cloudinary]:\tError in try uploading the file");
       return null;
     }
-
     const response = await cloudinary.uploader.upload(localFilePath, {
       resource_type: "auto",
+      folder: `users/${email}`,
     });
-    console.log("\n[Cloudinary]:\tResult from cloudinary: ", response, "\n");
-    console.log("\n[Cloudinary]:\tFile has been uploaded: ", response.url);
+    console.log(`\n[Cloudinary]:\tResult from cloudinary: ${response}`);
     return response;
   } catch (error) {
     console.log("\n[Cloudinary]:\tError in uploading file: ", error);
+    return null;
+  } finally {
     if (fs.existsSync(localFilePath)) {
       fs.unlinkSync(localFilePath);
     }
-    return null;
-  } finally {
-    await fs.unlinkSync(localFilePath).catch((unlinkError) => {
-      if (unlinkError.code !== "ENOENT") {
-        console.log("\n[Cloudinary]:\tFailed to delete temp file: ", unlinkError);
-      }
-    });
   }
 };
 
-export { uploadOnCloudinary };
+const deleteFromCloudinary = async (public_id, resource_type) => {
+  try {
+    if (!public_id) {
+      console.log(`\n[Cloudinary]:\tPublic id id required to delete asset`);
+      throw new Error("public id was not passed");
+    }
+    const result = await cloudinary.uploader.destroy(public_id, {
+      resource_type,
+      invalidate: true,
+    });
+    console.log(
+      `\n[Cloudinary]:\tAsset deleted from cloudinary with result: ${result}`
+    );
+    return result;
+  } catch (error) {
+    console.log(
+      `\n[Cloudinary]:\tError caught in catch while deleting asset with error: ${error}`
+    );
+  }
+};
+
+export { uploadOnCloudinary, deleteFromCloudinary };
