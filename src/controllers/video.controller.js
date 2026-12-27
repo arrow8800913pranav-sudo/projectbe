@@ -1,7 +1,7 @@
 import mongoose, { isValidObjectId } from "mongoose";
 import { Video } from "../models/video.model.js";
 import { User } from "../models/user.model.js";
-import { ApiError } from "../utils/ApiError.js";
+import ApiError from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
@@ -9,13 +9,100 @@ import {
   uploadOnCloudinary,
 } from "../utils/cloudinary.js";
 
-const getAllVideos = asyncHandler(async (req, res) => {
-  const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
-  //TODO: get all videos based on query, sort, pagination
+const getAllPublishedVideos = asyncHandler(async (req, res) => {
+  const {
+    page = 1,
+    limit = 10,
+    query,
+    sortBy = "createdAt",
+    sortType = "desc",
+    userId,
+  } = req.query;
+
+  //Retrives all published videos of a user
+  const pipeLine = [];
+
+  //sort by user
+  if (userId && typeof userId === "string") {
+    pipeLine.push({
+      $match: {
+        $owner: new mongoose.Types.ObjectId(userId),
+      },
+    });
+  }
+
+  //all published videos of user
+  pipeLine.push({ $match: { isPublished: true } });
+
+  //results of search query
+  if (query && typeof query === "string") {
+    pipeLine.push({
+      $match: {
+        $or: {
+          title: { $regex: query, $options: "i" },
+          description: { $regex: query, $options: "i" },
+        },
+      },
+    });
+  }
+
+  //Add owner channel name, avatar and subsriberCount
+  pipeLine.push({
+    $lookup: {
+      from: "users",
+      localField: "owner",
+      foreignField: "_id",
+      as: "ownerDetails",
+      pipeLine: [
+        {
+          $lookup: {
+            from: "subscribers",
+            localField: "_id",
+            foreignField: "channel",
+            as: "subscribers",
+          },
+        },
+        {
+          $addFields: {
+            subscriberCount: { $size: "$subscribers" },
+          },
+        },
+        {
+          $project: {
+            username: 1,
+            avatar: 1,
+            subscriberCount: 1,
+          },
+        },
+      ],
+    },
+    $unwind: "ownerDetails",
+  });
+
+  const allowedSortFields = ["duration", "views", "createdAt"];
+  const safeSortBy = allowedSortFields.includes(sortBy) ? sortBy : "createdAt";
+  const sortOrder = sortType === "asc" ? 1 : -1;
+  pipeLine.push({
+    $sort: { [safeSortBy]: sortOrder },
+  });
+
+  const videoAggregate = Video.aggregate(pipeLine);
+
+  const options = {
+    page: Math.max(1, parseInt(page, 10) || 1),
+    limit: Math.min(50, Math.max(1, parseInt(limit, 10) || 1)),
+  };
+
+  const result = await Video.aggregatePaginate(videoAggregate, options);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Videos for user fetched successfully", result));
 });
 
 const publishAVideo = asyncHandler(async (req, res) => {
   const { title, description } = req.body;
+  const userId = req.user._id;
   // TODO: get video, upload to cloudinary, create video
   if (!title || !description) {
     throw new ApiError(400, "title and description is required");
@@ -30,32 +117,45 @@ const publishAVideo = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Video and thumbnail is required");
   }
 
-  const videoFile = await uploadOnCloudinary(clientVideo);
+  const user = await User.findById(userId).select("email");
+
+  const videoFile = await uploadOnCloudinary(user.email, clientVideo);
   if (!videoFile) {
     throw new ApiError(500, "Error while uploading the video");
   }
   console.log(
-    `[VideoController]:\tResponse after uploading video to cloudinary: ${upload}`
+    `[VideoController]:\tResponse after uploading video to cloudinary: ${videoFile}`
   );
 
-  const thumbnail = await uploadOnCloudinary(clientThumbnail);
+  const thumbnail = await uploadOnCloudinary(user.email, clientThumbnail);
   if (!thumbnail) {
     throw new ApiError(500, "Error while uploading the thumbnail");
   }
   console.log(
-    `[VideoController]:\tResponse after uploading thumbnail to cloudinary: ${upload}`
+    `[VideoController]:\tResponse after uploading thumbnail to cloudinary: ${thumbnail}`
   );
 
   const videoObject = {
-    videoFile: videoFile?.url,
-    thumbnail: thumbnail?.url,
+    videoFile: {
+      url: videoFile?.url,
+      public_id: videoFile?.public_id,
+      resource_type: videoFile?.resource_type,
+    },
+    thumbnail: {
+      url: thumbnail?.url,
+      public_id: thumbnail?.public_id,
+      resource_type: thumbnail?.resource_type,
+    },
     title,
     description,
     duration: videoFile?.duration,
+    owner: userId,
   };
 
   const video = await Video.create(videoObject);
   if (!video) {
+    await deleteFromCloudinary(videoFile.public_id, videoFile.resource_type);
+    await deleteFromCloudinary(thumbnail.public_id, thumbnail.resource_type);
     throw new ApiError(500, "Error while creating video document");
   }
 
@@ -66,7 +166,7 @@ const publishAVideo = asyncHandler(async (req, res) => {
 
 const getVideoById = asyncHandler(async (req, res) => {
   const { videoId } = req.params;
-  //TODO: get video by id
+  const userId = req.user._id;
   if (!videoId || !isValidObjectId(videoId)) {
     throw new ApiError(400, "Valid videoId is required");
   }
@@ -74,6 +174,9 @@ const getVideoById = asyncHandler(async (req, res) => {
   const video = await Video.findById(videoId);
   if (!video) {
     throw new ApiError(404, "Video not found");
+  }
+  if (!video.isPublished && !video.owner.equals(userId)) {
+    throw new ApiError(404, "Video not found or unpublished");
   }
 
   return res
@@ -141,7 +244,6 @@ const updateVideo = asyncHandler(async (req, res) => {
 const deleteVideo = asyncHandler(async (req, res) => {
   const { videoId } = req.params;
   const userId = req.user._id;
-  //TODO: delete video
   if (!videoId || !isValidObjectId(videoId)) {
     throw new ApiError(400, "Valid videoId is required");
   }
@@ -150,9 +252,27 @@ const deleteVideo = asyncHandler(async (req, res) => {
   if (!video) {
     throw new ApiError(404, "Video not found");
   }
-
   if (!video.owner.equals(userId)) {
     throw new ApiError(403, "You are not authorized to perform this action");
+  }
+
+  const deleteVideo = await Video.deleteOne({ _id: videoId }).select(
+    "videoFile thumbnail"
+  );
+  if (!deleteVideo) {
+    throw new ApiError(500, "Error while deleting video");
+  }
+
+  const deleteVideoFromCloud = await deleteFromCloudinary(
+    deleteVideo.videoFile.public_id,
+    deleteVideo.videoFile.resource_type
+  );
+  const deleteThumbnailFromCloud = await deleteFromCloudinary(
+    deleteVideo.thumbnail.public_id,
+    deleteVideo.thumbnail.resource_type
+  );
+  if (deleteVideoFromCloud && deleteThumbnailFromCloud) {
+    console.log(`[VideoController]:\tdelete video and thumbnail successful`);
   }
 
   return res
@@ -176,19 +296,22 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
     throw new ApiError(403, "you are not authorized to perform this action");
   }
 
-  await Video.findByIdAndUpdate(
+  const updatedVideo = await Video.findByIdAndUpdate(
     videoId,
     [{ $set: { isPublished: { $not: $isPublished } } }],
     { new: true }
   );
+  if (!updatedVideo) {
+    throw new ApiError(500, "Error while updating video");
+  }
 
   return res
     .status(200)
-    .json(new ApiResponse(200, "Publish video toggle successful"));
+    .json(new ApiResponse(200, "Publish video toggle successful", updateVideo));
 });
 
 export {
-  getAllVideos,
+  getAllPublishedVideos,
   publishAVideo,
   getVideoById,
   updateVideo,
