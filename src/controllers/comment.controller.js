@@ -55,13 +55,11 @@ const getVideoComments = asyncHandler(async (req, res) => {
     { $sort: { createdAt: -1, _id: -1 } },
   ]);
 
-  const result = Comment.aggregatePaginate(pipeline, {
+  const result = await Comment.aggregatePaginate(pipeline, {
     page: pageNum,
     limit: limitNum,
   });
-  console.log(
-    `[CommentController]: Result of aggregatepaginate call: ${result}`
-  );
+
   const responseBody = {
     comments: result.docs,
     pagination: {
@@ -73,7 +71,7 @@ const getVideoComments = asyncHandler(async (req, res) => {
   };
   return res
     .status(200)
-    .json(new ApiResponse(200, "Comments fetched successfully", responseBody));
+    .json(new ApiResponse(200, "Comments fetched successfully", result));
 });
 
 const addComment = asyncHandler(async (req, res) => {
@@ -108,14 +106,14 @@ const updateComment = asyncHandler(async (req, res) => {
 
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
   if (!content) {
-    throw new ApiError(400, "Not empty content as string is required");
+    throw new ApiError(400, "Non empty content as string is required");
   }
 
   const userId = req.user._id;
   const updatedComment = await Comment.findOneAndUpdate(
     { _id: commentId, owner: userId },
-    { $set: { content } },
-    { next: true, runValidators: true }
+    { $set: { content: content } },
+    { returnDocument: "after", runValidators: true }
   );
   if (!updatedComment) {
     throw new ApiError(
@@ -130,7 +128,7 @@ const updateComment = asyncHandler(async (req, res) => {
 });
 
 const deleteComment = asyncHandler(async (req, res) => {
-  const { commentId } = req.body;
+  const { commentId } = req.params;
   if (!commentId || !isValidObjectId(commentId)) {
     throw new ApiError(400, "Valid commentId is required");
   }

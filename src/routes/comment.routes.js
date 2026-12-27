@@ -10,14 +10,14 @@ import { toggleCommentLike } from "../controllers/like.controller.js";
 
 const router = Router();
 
-router.route("/retrieve/:videoId").get(verifyJWT, getVideoComments);
+router.route("/:videoId").get(verifyJWT, getVideoComments);
 
-router.route("/create").post(verifyJWT, addComment);
+router.route("/").post(verifyJWT, addComment);
 
-router.route("/update").patch(verifyJWT, updateComment);
+router.route("/").patch(verifyJWT, updateComment);
 
-router.route("/delete").delete(verifyJWT, deleteComment);
+router.route("/:commentId").delete(verifyJWT, deleteComment);
 
-router.route("/toggleLike").post(verifyJWT, toggleCommentLike);
+router.route("/toggleLike/:commentId").post(verifyJWT, toggleCommentLike);
 
 export default router;
