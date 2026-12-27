@@ -1,32 +1,37 @@
-import mongoose, { isValidObjectId } from "mongoose";
+import { isValidObjectId } from "mongoose";
 import { Subscription } from "../models/subscription.model.js";
 import ApiError from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { User } from "../models/user.model.js";
 
 const toggleSubscription = asyncHandler(async (req, res) => {
-  const { channel } = req.body;
-  if (!channel) {
-    throw new ApiError(400, "Channel id is required");
+  const { channelId } = req.body;
+  if (!channelId || !isValidObjectId(channelId)) {
+    throw new ApiError(400, "Valid channel id is required");
   }
-  if (!isValidObjectId(channel)) {
-    throw new ApiError(400, "invalid channel id");
-  }
+
   const subscriber = req.user._id;
   const subscription = await Subscription.findOne({
     subscriber,
-    channel,
+    channelId,
   });
   if (subscription) {
-    await Subscription.deleteOne();
+    const deleted = await Subscription.deleteOne({ _id: subscription._id });
+    if (!deleted.deletedCount) {
+      throw new ApiError(500, "Error while unsubscribing");
+    }
     return res
       .status(200)
       .json(new ApiResponse(200, "Unsubscribed successfully"));
   }
-  const subscribe = await Subscription.create({ subscriber, channel }).populate(
-    "subscriber",
-    "fullname username avatar"
-  );
+
+  const channel = await User.findById(channelId);
+  if (!channel) {
+    throw new ApiError(404, "Channel not found");
+  }
+
+  const subscribe = await Subscription.create({ subscriber, channel });
   if (!subscribe) {
     throw new ApiError(500, "Error while subscribing");
   }
