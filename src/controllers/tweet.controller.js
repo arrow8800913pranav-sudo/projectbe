@@ -33,7 +33,8 @@ const getUserTweets = asyncHandler(async (req, res) => {
 });
 
 const updateTweet = asyncHandler(async (req, res) => {
-  const { rawContent, tweetId } = req.body;
+  const { tweetId } = req.params;
+  const { rawContent } = req.body;
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
   if (!content || !tweetId || !isValidObjectId(tweetId)) {
     throw new ApiError(400, "Content and valid tweetId are required");
@@ -75,12 +76,15 @@ const deleteTweet = asyncHandler(async (req, res) => {
 });
 
 const retrieveSubscribedTweets = asyncHandler(async (req, res) => {
+  console.log("\n[TweetController]:\tretrive subscribed tweets called");
   const userId = req.user._id;
+  console.log("\n[TweetController]:\tExtracted user id: ", userId);
   const pipeline = [
     // 1. Match subscription docs where the current user is the subscriber
     {
       $match: {
         subscriber: new mongoose.Types.ObjectId(userId),
+        channel: { $ne: new mongoose.Types.ObjectId(userId) },
       },
     },
 
@@ -114,7 +118,7 @@ const retrieveSubscribedTweets = asyncHandler(async (req, res) => {
     },
   ];
   const tweets = await Subscription.aggregate(pipeline);
-  if (!tweets.length) {
+  if (!tweets) {
     throw new ApiError(500, "Error while fetching the tweets");
   }
   return res

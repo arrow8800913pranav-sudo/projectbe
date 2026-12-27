@@ -11,16 +11,16 @@ import { verifyJWT } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
-router.route("/create").post(verifyJWT, createTweet);
+router.route("/").post(verifyJWT, createTweet);
 
-router.route("/retrieve/:userId").get(verifyJWT, getUserTweets);
+router.route("/:tweetId").patch(verifyJWT, updateTweet);
 
-router.route("/update").patch(verifyJWT, updateTweet);
-
-router.route("/delete").delete(verifyJWT, deleteTweet);
+router.route("/:tweetId").delete(verifyJWT, deleteTweet);
 
 router.route("/retrieveSubscribed").get(verifyJWT, retrieveSubscribedTweets);
 
-router.route("/toggleLike").post(verifyJWT, toggleTweetLike);
+router.route("/:userId").get(verifyJWT, getUserTweets);
+
+router.route("/toggleLike/:tweetId").post(verifyJWT, toggleTweetLike);
 
 export default router;
