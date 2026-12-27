@@ -57,7 +57,7 @@ const registerUser = asyncHandler(async (req, res) => {
 
   const uploadedAvatar = await uploadOnCloudinary(email, avatarLocalPath);
   const coverImage = coverLocalPath
-    ? await uploadOnCloudinary(coverLocalPath)
+    ? await uploadOnCloudinary(email, coverLocalPath)
     : null;
 
   if (!uploadedAvatar) {
@@ -74,7 +74,11 @@ const registerUser = asyncHandler(async (req, res) => {
       resource_type: uploadedAvatar.resource_type,
       public_id: uploadedAvatar.public_id,
     },
-    coverImage: coverImage?.url || "",
+    coverImage: {
+      url: coverImage?.url || "",
+      public_id: coverImage?.public_id,
+      resource_type: coverImage.resource_type,
+    },
   });
 
   const createdUser = await User.findById(user._id).select(
@@ -82,6 +86,11 @@ const registerUser = asyncHandler(async (req, res) => {
   );
 
   if (!createdUser) {
+    await deleteFromCloudinary(
+      uploadedAvatar.public_id,
+      uploadedAvatar.resource_type
+    );
+    await deleteFromCloudinary(coverImage.public_id, coverImage.resource_type);
     throw new ApiError(500, "Something went wrong while registering the user");
   }
 

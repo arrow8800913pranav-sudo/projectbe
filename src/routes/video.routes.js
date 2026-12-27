@@ -6,29 +6,34 @@ import {
   updateVideo,
   deleteVideo,
   togglePublishStatus,
+  getAllPublishedVideos,
 } from "../controllers/video.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
 
 const router = Router();
 
-router
-  .route("/")
-  .post(
-    verifyJWT,
-    upload.fields(
-      { name: "video", maxCount: 1 },
-      { name: "thumbnail", maxCount: 1 }
-    ),
-    publishAVideo
-  );
+router.route("/").post(
+  verifyJWT,
+  upload.fields([
+    { name: "videoFile", maxCount: 1 },
+    { name: "thumbnail", maxCount: 1 },
+  ]),
+  publishAVideo
+);
 
 router
   .route("/:videoId")
-  .patch(verifyJWT, upload.single("thumbnail"), updateVideo);
+  .patch(
+    verifyJWT,
+    upload.fields([{ name: "thumbnail", maxCount: 1 }]),
+    updateVideo
+  );
 
 router.route("/:videoId").delete(verifyJWT, deleteVideo);
 
-router.route("/").get(verifyJWT, getVideoById);
+router.route("/").get(verifyJWT, getAllPublishedVideos);
+
+router.route("/:videoId").get(verifyJWT, getVideoById);
 
 router.route("/toggle-publish/:videoId").patch(verifyJWT, togglePublishStatus);
 

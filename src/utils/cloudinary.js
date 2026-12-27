@@ -33,7 +33,7 @@ const uploadOnCloudinary = async (email, localFilePath) => {
 const deleteFromCloudinary = async (public_id, resource_type) => {
   try {
     if (!public_id) {
-      console.log(`\n[Cloudinary]:\tPublic id id required to delete asset`);
+      console.log("\n[Cloudinary]:\tPublic id id required to delete asset");
       throw new Error("public id was not passed");
     }
     const result = await cloudinary.uploader.destroy(public_id, {
@@ -41,12 +41,12 @@ const deleteFromCloudinary = async (public_id, resource_type) => {
       invalidate: true,
     });
     console.log(
-      `\n[Cloudinary]:\tAsset deleted from cloudinary with result: ${result}`
+      "\n[Cloudinary]:\tAsset deleted from cloudinary with result: ", result
     );
     return result;
   } catch (error) {
     console.log(
-      `\n[Cloudinary]:\tError caught in catch while deleting asset with error: ${error}`
+      "\n[Cloudinary]:\tError caught in catch while deleting asset with error: ", error
     );
   }
 };
