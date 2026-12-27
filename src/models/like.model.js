@@ -54,22 +54,16 @@ likeSchema.index(
   }
 );
 
-likeSchema.pre("validate", function (next) {
+likeSchema.pre("validate", function () {
   const targets = [this.comment, this.video, this.tweet].filter(Boolean);
 
   if (targets.length === 0) {
-    return next(
-      new ApiError(400, "Like must reference a comment, video, or tweet.")
-    );
+    throw new ApiError(400, "Like must reference a comment, video, or tweet.");
   }
 
   if (targets.length > 1) {
-    return next(
-      new ApiError(400, "Like cannot reference more than one target.")
-    );
+    throw new ApiError(400, "Like cannot reference more than one target.");
   }
-
-  next();
 });
 
 export const Like = mongoose.model("Like", likeSchema);

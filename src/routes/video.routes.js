@@ -8,6 +8,7 @@ import {
   togglePublishStatus,
   getAllPublishedVideos,
 } from "../controllers/video.controller.js";
+import { toggleVideoLike } from "../controllers/like.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
 
 const router = Router();
@@ -36,5 +37,7 @@ router.route("/").get(verifyJWT, getAllPublishedVideos);
 router.route("/:videoId").get(verifyJWT, getVideoById);
 
 router.route("/toggle-publish/:videoId").patch(verifyJWT, togglePublishStatus);
+
+router.route("/toggleLike/:videoId").post(verifyJWT, toggleVideoLike);
 
 export default router;
