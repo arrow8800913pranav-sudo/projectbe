@@ -193,7 +193,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       throw new ApiError(401, "Refresh token is expired or used");
     }
 
-    const { accessToken, newRefreshToken } = await generateAccessRefreshToken(
+    const { accessToken, refreshToken: newRefreshToken } = await generateAccessRefreshToken(
       user._id
     );
 
