@@ -108,7 +108,6 @@ const loginUser = asyncHandler(async (req, res) => {
   //Generate access, refresh tokens (return email, username if required)
 
   const { username, email, password } = req.body;
-  console.log("[Controller]: Login | Email entered by user: ", email);
   if (!username && !email) {
     throw new ApiError(400, "User name or email is required");
   }
@@ -193,9 +192,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       throw new ApiError(401, "Refresh token is expired or used");
     }
 
-    const { accessToken, refreshToken: newRefreshToken } = await generateAccessRefreshToken(
-      user._id
-    );
+    const { accessToken, refreshToken: newRefreshToken } =
+      await generateAccessRefreshToken(user._id);
 
     return res
       .status(200)
@@ -314,7 +312,7 @@ const updateAvatar = asyncHandler(async (req, res) => {
     );
 
     if (!deleteOldAssetResult) {
-      console.log(`\n[UserController]:\tError while cleaning up old assets`);
+      logger.info("[UserController]: Error while cleaning up old assets");
     }
   }
 
@@ -367,7 +365,7 @@ const updateCoverImage = asyncHandler(async (req, res) => {
       oldResourceType
     );
     if (!deleteOldAssetResult) {
-      console.log(`[UserController]:\tError while deleting old assets`);
+      logger.info("[UserController]: Error while deleting old assets");
     }
   }
 
@@ -516,7 +514,7 @@ const initiateFrogotPassword = asyncHandler(async (req, res) => {
   //Generate raw token to share with client
   const rawToken = await crypto.randomBytes(24).toString("hex");
   if (!rawToken) {
-    console.log(`\n[Controller]\tSome issue with generating rawToken`);
+    logger.info("[UserController]: Some issue with generating rawToken");
     throw new ApiError(500, "Internal server error");
   }
   //Hash the token for DB
@@ -552,7 +550,8 @@ const resetFrogotPassword = asyncHandler(async (req, res) => {
     .update(rawToken)
     .digest("hex");
   if (!hashedToken) {
-    console.log(`\n[Controller]\thashedToken value is empty`);
+    logger.info("[UserController]: hashedToken value is empty");
+    throw new ApiError(500, "Internal server error");
   }
 
   const user = await User.findOne({ resetPasswordToken: hashedToken });

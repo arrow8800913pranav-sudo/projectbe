@@ -2,6 +2,8 @@ import express, { json } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import ApiError from "./utils/ApiError.js";
+import logger from "./utils/logger.js";
+import PinoHttp from "pino-http";
 
 const app = express();
 
@@ -19,6 +21,8 @@ app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 app.use(express.static("public"));
 
 app.use(cookieParser());
+
+app.use(PinoHttp({ logger }));
 
 import userRouter from "./routes/user.routes.js";
 import commentRouter from "./routes/comment.routes.js";

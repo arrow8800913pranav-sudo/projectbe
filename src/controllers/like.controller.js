@@ -12,12 +12,10 @@ const toggleVideoLike = asyncHandler(async (req, res) => {
   if (!videoId || !isValidObjectId(videoId)) {
     throw new ApiError(400, "Valid videoId is required");
   }
-  console.log("\n[LikeController]:\tvideoId: ", videoId);
   const video = await Video.findById(videoId);
   if (!video) {
     throw new ApiError(404, "Video does not exists");
   }
-  console.log("\n[LikeController]:\tvideo object found: ", video);
   const userId = req.user._id;
   const likeBody = { video: videoId, likedBy: userId };
   const like = await Like.findOne(likeBody);
@@ -30,26 +28,23 @@ const toggleVideoLike = asyncHandler(async (req, res) => {
       .status(200)
       .json(new ApiResponse(200, "Like removed successfully"));
   }
-  console.log("\n[LikeController]:\tlike does not exist already");
   try {
     const addedLike = await Like.create(likeBody);
     if (!addedLike) {
       throw new ApiError(500, "Error while lliking the video");
     }
-    console.log("\n[LikeController]:\tlike created in try: ", addedLike);
     return res
       .status(201)
       .json(new ApiResponse(201, "Liked video successfully"));
   } catch (err) {
     if (err?.code === 11000) {
-      console.log("\n[LikeController]:\tlike not created in catch...");
+      logger.error("[LikeController]:\tlike not created in catch...");
       return res
         .status(200)
         .json(new ApiResponse(200, "Liked video successfully"));
     }
-    console.log(
-      "\n[LikeController]:\tlike not created in catch and throwing error: ",
-      err
+    logger.error({err},
+      "[LikeController]:\tlike not created in catch and throwing error: ",
     );
     throw err;
   }

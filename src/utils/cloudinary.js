@@ -9,19 +9,20 @@ cloudinary.config({
 
 const uploadOnCloudinary = async (email, localFilePath) => {
   try {
-    console.log("\n[Cloudinary]:\tlocalFilePath: ", localFilePath);
     if (!localFilePath) {
-      console.log("\n[Cloudinary]:\tError in try uploading the file");
+      logger.error(
+        "[Cloudinary]: Error in try uploading the file, did not recieve local file path..."
+      );
       return null;
     }
     const response = await cloudinary.uploader.upload(localFilePath, {
       resource_type: "auto",
       folder: `users/${email}`,
     });
-    console.log(`\n[Cloudinary]:\tResult from cloudinary: ${response}`);
+    logger.info("[Cloudinary]: File uploaded successfully to cloudinary");
     return response;
   } catch (error) {
-    console.log("\n[Cloudinary]:\tError in uploading file: ", error);
+    logger.error({ error }, "[Cloudinary]: Error in uploading file: ");
     return null;
   } finally {
     if (fs.existsSync(localFilePath)) {
@@ -33,20 +34,24 @@ const uploadOnCloudinary = async (email, localFilePath) => {
 const deleteFromCloudinary = async (public_id, resource_type) => {
   try {
     if (!public_id) {
-      console.log("\n[Cloudinary]:\tPublic id id required to delete asset");
+      logger.info(
+        "[Cloudinary]: Public id not recieved while deleting the file"
+      );
       throw new Error("public id was not passed");
     }
     const result = await cloudinary.uploader.destroy(public_id, {
       resource_type,
       invalidate: true,
     });
-    console.log(
-      "\n[Cloudinary]:\tAsset deleted from cloudinary with result: ", result
+    logger.info(
+      { result },
+      "[Cloudinary]: Asset deleted from cloudinary with result: "
     );
     return result;
   } catch (error) {
-    console.log(
-      "\n[Cloudinary]:\tError caught in catch while deleting asset with error: ", error
+    logger.error(
+      { error },
+      "[Cloudinary]: Error caught in catch while deleting asset with error: ",
     );
   }
 };

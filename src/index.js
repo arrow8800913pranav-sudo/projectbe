@@ -1,19 +1,20 @@
 import "dotenv/config";
 import connectDB from "./db/connection.js";
 import { app } from "./app.js";
+import logger from "./utils/logger.js";
 
 const port = process.env.PORT || 8000;
 connectDB()
   .then(() => {
     app.listen(port, () => {
-      console.log(" Server running at: ", port);
+      logger.info(`Server running at: ${port}`);
     });
 
     app.on("error", (error) => {
-      console.log(" Error while serving the app! \n", error);
+      logger.error(`Error while serving the app!: ${error}`);
       throw error;
     });
   })
   .catch((error) => {
-    console.log("DB connection failed \n", error);
+    logger.error(`DB connection failed with error: ${error}`);
   });

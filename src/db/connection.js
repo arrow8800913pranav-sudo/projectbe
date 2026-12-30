@@ -1,14 +1,17 @@
 import mongoose from "mongoose";
 import { DB_NAME } from "../constants.js";
+import logger from "../utils/logger.js";
 
 const connectDB = async () => {
   try {
     const connectionInstance = await mongoose.connect(
       `${process.env.CONNECTION_STRING}/${DB_NAME}`
     );
-    console.log(`\n MongoDB connected!\n Host Name: ${connectionInstance.connection.host}`);
+    logger.info(
+      `MongoDB connected with Host Name: ${connectionInstance.connection.host}`
+    );
   } catch (err) {
-    console.error("Error: ", err);
+    logger.error(err, "Error");
     process.exit(1);
   }
 };

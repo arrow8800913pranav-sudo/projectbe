@@ -122,16 +122,14 @@ const publishAVideo = asyncHandler(async (req, res) => {
   if (!videoFile) {
     throw new ApiError(500, "Error while uploading the video");
   }
-  console.log(
-    `[VideoController]:\tResponse after uploading video to cloudinary: ${videoFile}`
-  );
+  logger.info("[VideoController]: Uploaded the video successfully");
 
   const thumbnail = await uploadOnCloudinary(user.email, clientThumbnail);
   if (!thumbnail) {
     throw new ApiError(500, "Error while uploading the thumbnail");
   }
-  console.log(
-    `[VideoController]:\tResponse after uploading thumbnail to cloudinary: ${thumbnail}`
+  logger.info(
+    "[VideoController]: Uploaded thumbnail to cloudinary successfully"
   );
 
   const videoObject = {
@@ -229,7 +227,7 @@ const updateVideo = asyncHandler(async (req, res) => {
       result.resource_type
     );
     if (!cleanNewThumbnail) {
-      console.log(`\n[VideoController]:\tError while deleting previous files`);
+      logger.info("[VideoController]: Error while deleting previous files");
     }
     throw new ApiError(500, "Error in updating the video");
   }
@@ -240,7 +238,7 @@ const updateVideo = asyncHandler(async (req, res) => {
       oldResourceType
     );
     if (!cleanExistingFiles) {
-      console.log(`\n[VideoController]:\tError while deleting previous files`);
+      logger.info("[VideoController]: Error while deleting previous files");
     }
   }
 
@@ -280,7 +278,7 @@ const deleteVideo = asyncHandler(async (req, res) => {
     video.thumbnail.resource_type
   );
   if (deleteVideoFromCloud && deleteThumbnailFromCloud) {
-    console.log(`[VideoController]:\tdelete video and thumbnail successful`);
+    logger.info("[VideoController]: delete video and thumbnail successful");
   }
 
   return res

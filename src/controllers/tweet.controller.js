@@ -76,9 +76,7 @@ const deleteTweet = asyncHandler(async (req, res) => {
 });
 
 const retrieveSubscribedTweets = asyncHandler(async (req, res) => {
-  console.log("\n[TweetController]:\tretrive subscribed tweets called");
   const userId = req.user._id;
-  console.log("\n[TweetController]:\tExtracted user id: ", userId);
   const pipeline = [
     // 1. Match subscription docs where the current user is the subscriber
     {
