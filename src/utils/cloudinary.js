@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 import fs from "fs";
+import logger from "../utils/logger.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -51,7 +52,7 @@ const deleteFromCloudinary = async (public_id, resource_type) => {
   } catch (error) {
     logger.error(
       { error },
-      "[Cloudinary]: Error caught in catch while deleting asset with error: ",
+      "[Cloudinary]: Error caught in catch while deleting asset with error: "
     );
   }
 };

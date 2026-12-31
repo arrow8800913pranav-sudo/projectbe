@@ -8,6 +8,8 @@ import {
   deleteFromCloudinary,
   uploadOnCloudinary,
 } from "../utils/cloudinary.js";
+import logger from "../utils/logger.js";
+//TODO: use assets secure url instead of just urls
 
 const getAllPublishedVideos = asyncHandler(async (req, res) => {
   const {
@@ -126,6 +128,15 @@ const publishAVideo = asyncHandler(async (req, res) => {
 
   const thumbnail = await uploadOnCloudinary(user.email, clientThumbnail);
   if (!thumbnail) {
+    logger.error("[VideoController]: Error in uploading thumbnail");
+    const revertVideoUpload = await deleteFromCloudinary(
+      videoFile.public_id,
+      videoFile.resource_type
+    );
+    logger.error(
+      { response: revertVideoUpload },
+      "[VideoController]: Video deleted successfully from cloud"
+    );
     throw new ApiError(500, "Error while uploading the thumbnail");
   }
   logger.info(

@@ -6,6 +6,7 @@ import { Tweet } from "../models/tweet.model.js";
 import ApiError from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import logger from "../utils/logger.js";
 
 const toggleVideoLike = asyncHandler(async (req, res) => {
   const { videoId } = req.params;
@@ -43,8 +44,9 @@ const toggleVideoLike = asyncHandler(async (req, res) => {
         .status(200)
         .json(new ApiResponse(200, "Liked video successfully"));
     }
-    logger.error({err},
-      "[LikeController]:\tlike not created in catch and throwing error: ",
+    logger.error(
+      { err },
+      "[LikeController]:\tlike not created in catch and throwing error: "
     );
     throw err;
   }
