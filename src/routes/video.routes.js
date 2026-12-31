@@ -7,6 +7,8 @@ import {
   deleteVideo,
   togglePublishStatus,
   getAllPublishedVideos,
+  getMyVideos,
+  getAllSubscribedVideos,
 } from "../controllers/video.controller.js";
 import { toggleVideoLike } from "../controllers/like.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
@@ -33,6 +35,10 @@ router
 router.route("/:videoId").delete(verifyJWT, deleteVideo);
 
 router.route("/").get(verifyJWT, getAllPublishedVideos);
+
+router.route("/my-channel").get(verifyJWT, getMyVideos);
+
+router.route("/subscribed-videos").get(verifyJWT, getAllSubscribedVideos);
 
 router.route("/:videoId").get(verifyJWT, getVideoById);
 

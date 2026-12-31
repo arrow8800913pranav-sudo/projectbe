@@ -1,6 +1,7 @@
 import mongoose, { isValidObjectId } from "mongoose";
 import { Video } from "../models/video.model.js";
 import { User } from "../models/user.model.js";
+import { Subscription } from "../models/subscription.model.js";
 import ApiError from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -11,6 +12,7 @@ import {
 import logger from "../utils/logger.js";
 //TODO: use assets secure url instead of just urls
 
+//for any user's feed
 const getAllPublishedVideos = asyncHandler(async (req, res) => {
   const {
     page = 1,
@@ -18,20 +20,10 @@ const getAllPublishedVideos = asyncHandler(async (req, res) => {
     query,
     sortBy = "createdAt",
     sortType = "desc",
-    userId,
   } = req.query;
 
   //Retrives all published videos of a user
   const pipeLine = [];
-
-  //sort by user
-  if (userId && typeof userId === "string") {
-    pipeLine.push({
-      $match: {
-        owner: new mongoose.Types.ObjectId(userId),
-      },
-    });
-  }
 
   //all published videos of user
   pipeLine.push({ $match: { isPublished: true } });
@@ -101,7 +93,7 @@ const getAllPublishedVideos = asyncHandler(async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, "Videos for user fetched successfully", result));
+    .json(new ApiResponse(200, "Videos for feed fetched successfully", result));
 });
 
 const publishAVideo = asyncHandler(async (req, res) => {
@@ -174,16 +166,57 @@ const publishAVideo = asyncHandler(async (req, res) => {
 
 const getVideoById = asyncHandler(async (req, res) => {
   const { videoId } = req.params;
-  const userId = req.user._id;
   if (!videoId || !isValidObjectId(videoId)) {
     throw new ApiError(400, "Valid videoId is required");
   }
 
-  const video = await Video.findById(videoId);
+  const [video] = await Video.aggregate([
+    {
+      $match: {
+        _id: new mongoose.Types.ObjectId(videoId),
+      },
+    },
+    {
+      $lookup: {
+        from: "users",
+        localField: "owner",
+        foreignField: "_id",
+        as: "ownerDetails",
+        pipeline: [
+          {
+            $lookup: {
+              from: "subscriptions",
+              localField: "_id",
+              foreignField: "channel",
+              as: "subscribers",
+            },
+          },
+          {
+            $addFields: {
+              subscriberCount: { $size: "$subscribers" },
+            },
+          },
+          {
+            $project: {
+              username: 1,
+              avatar: 1,
+              subscriberCount: 1,
+            },
+          },
+        ],
+      },
+    },
+    {
+      $unwind: {
+        path: "$ownerDetails",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+  ]);
   if (!video) {
     throw new ApiError(404, "Video not found");
   }
-  if (!video.isPublished && !video.owner.equals(userId)) {
+  if (!video.isPublished) {
     throw new ApiError(404, "Video not found or unpublished");
   }
 
@@ -216,11 +249,12 @@ const updateVideo = asyncHandler(async (req, res) => {
 
   const oldPublicId = video.thumbnail?.public_id;
   const oldResourceType = video.thumbnail?.resource_type;
+  let result; //To store response of video uploaded to cloud
 
   if (title) video.title = title;
   if (description) video.description = description;
   if (clientThumbnail) {
-    const result = await uploadOnCloudinary(video.owner.email, clientThumbnail);
+    result = await uploadOnCloudinary(video.owner.email, clientThumbnail);
     if (!result) {
       throw new ApiError(500, "Error while uploading file");
     }
@@ -276,7 +310,7 @@ const deleteVideo = asyncHandler(async (req, res) => {
   }
 
   const deleteVideo = await Video.deleteOne({ _id: videoId });
-  if (!deleteVideo) {
+  if (!deleteVideo.deletedCount) {
     throw new ApiError(500, "Error while deleting video");
   }
 
@@ -326,6 +360,206 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
     );
 });
 
+//get my channel videos
+const getMyVideos = asyncHandler(async (req, res) => {
+  const {
+    page = 1,
+    limit = 10,
+    query,
+    sortBy = "createdAt",
+    sortType = "desc",
+  } = req.query;
+  const userId = req.user._id;
+
+  //Retrives all published videos of a user
+  const pipeLine = [];
+
+  //sort by user
+  if (userId && typeof userId === "string") {
+    pipeLine.push({
+      $match: {
+        owner: new mongoose.Types.ObjectId(userId),
+      },
+    });
+  }
+
+  //results of search query
+  if (query && typeof query === "string") {
+    pipeLine.push({
+      $match: {
+        $or: [
+          { title: { $regex: query, $options: "i" } },
+          { description: { $regex: query, $options: "i" } },
+        ],
+      },
+    });
+  }
+
+  //Add owner channel name, avatar and subsriberCount
+  pipeLine.push(
+    {
+      $lookup: {
+        from: "users",
+        localField: "owner",
+        foreignField: "_id",
+        as: "ownerDetails",
+        pipeline: [
+          {
+            $lookup: {
+              from: "subscriptions",
+              localField: "_id",
+              foreignField: "channel",
+              as: "subscribers",
+            },
+          },
+          {
+            $addFields: {
+              subscriberCount: { $size: "$subscribers" },
+            },
+          },
+          {
+            $project: {
+              username: 1,
+              avatar: 1,
+              subscriberCount: 1,
+            },
+          },
+        ],
+      },
+    },
+    { $unwind: "$ownerDetails" }
+  );
+
+  const allowedSortFields = ["duration", "views", "createdAt"];
+  const safeSortBy = allowedSortFields.includes(sortBy) ? sortBy : "createdAt";
+  const sortOrder = sortType === "asc" ? 1 : -1;
+  pipeLine.push({
+    $sort: { [safeSortBy]: sortOrder },
+  });
+
+  const videoAggregate = Video.aggregate(pipeLine);
+
+  const options = {
+    page: Math.max(1, parseInt(page, 10) || 1),
+    limit: Math.min(50, Math.max(10, parseInt(limit, 10) || 10)),
+  };
+
+  const result = await Video.aggregatePaginate(videoAggregate, options);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Videos for user fetched successfully", result));
+});
+
+//get subscribed channels videos
+const getAllSubscribedVideos = asyncHandler(async (req, res) => {
+  const {
+    page = 1,
+    limit = 10,
+    query,
+    sortBy = "createdAt",
+    sortType = "desc",
+  } = req.query;
+
+  const subscriberId = req.user._id;
+
+  // 1. Get all channel IDs the current user has subscribed to
+  const subscriptions = await Subscription.find({
+    subscriber: new mongoose.Types.ObjectId(subscriberId),
+  }).select("channel -_id");
+
+  const channelIds = subscriptions.map((sub) => sub.channel);
+
+  // Early exit if user has no subscriptions
+  if (!channelIds.length) {
+    return res.status(200).json(
+      new ApiResponse(200, "Subscribed videos fetched successfully", {
+        docs: [],
+        totalDocs: 0,
+        limit: Math.min(50, Math.max(10, parseInt(limit, 10) || 10)),
+        page: Math.max(1, parseInt(page, 10) || 1),
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      })
+    );
+  }
+
+  const pipeLine = [];
+
+  // Filter by subscribed channels (owners)
+  pipeLine.push({
+    $match: {
+      owner: { $in: channelIds },
+    },
+  });
+
+  // All published videos
+  pipeLine.push({ $match: { isPublished: true } });
+
+  // Results of search query
+  if (query && typeof query === "string" && query.trim()) {
+    pipeLine.push({
+      $match: {
+        $or: [
+          { title: { $regex: query.trim(), $options: "i" } },
+          { description: { $regex: query.trim(), $options: "i" } },
+        ],
+      },
+    });
+  }
+
+  // Add owner channel name, avatar and subscriberCount
+  pipeLine.push(
+    {
+      $lookup: {
+        from: "users",
+        localField: "owner",
+        foreignField: "_id",
+        as: "ownerDetails",
+        pipeline: [
+          {
+            $lookup: {
+              from: "subscriptions",
+              localField: "_id",
+              foreignField: "channel",
+              as: "subscribers",
+            },
+          },
+          {
+            $project: {
+              username: 1,
+              avatar: 1,
+            },
+          },
+        ],
+      },
+    },
+    { $unwind: "$ownerDetails" }
+  );
+
+  const allowedSortFields = ["duration", "views", "createdAt"];
+  const safeSortBy = allowedSortFields.includes(sortBy) ? sortBy : "createdAt";
+  const sortOrder = sortType === "asc" ? 1 : -1;
+
+  pipeLine.push({
+    $sort: { [safeSortBy]: sortOrder, _id: -1 },
+  });
+
+  const videoAggregate = Video.aggregate(pipeLine);
+
+  const options = {
+    page: Math.max(1, parseInt(page, 10) || 1),
+    limit: Math.min(50, Math.max(10, parseInt(limit, 10) || 10)),
+  };
+
+  const result = await Video.aggregatePaginate(videoAggregate, options);
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Videos for user fetched successfully", result));
+});
+
 export {
   getAllPublishedVideos,
   publishAVideo,
@@ -333,4 +567,6 @@ export {
   updateVideo,
   deleteVideo,
   togglePublishStatus,
+  getMyVideos,
+  getAllSubscribedVideos,
 };
