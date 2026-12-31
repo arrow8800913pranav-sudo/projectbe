@@ -18,6 +18,7 @@ const getAllPublishedVideos = asyncHandler(async (req, res) => {
     page = 1,
     limit = 10,
     query,
+    userId,
     sortBy = "createdAt",
     sortType = "desc",
   } = req.query;
@@ -27,6 +28,18 @@ const getAllPublishedVideos = asyncHandler(async (req, res) => {
 
   //all published videos of user
   pipeLine.push({ $match: { isPublished: true } });
+
+  if (userId !== undefined) {
+    if (typeof userId !== "string" || !isValidObjectId(userId)) {
+      throw new ApiError(400, "Invalid userId");
+    }
+
+    pipeLine.push({
+      $match: {
+        owner: new mongoose.Types.ObjectId(userId),
+      },
+    });
+  }
 
   //results of search query
   if (query && typeof query === "string") {
@@ -277,7 +290,7 @@ const updateVideo = asyncHandler(async (req, res) => {
     throw new ApiError(500, "Error in updating the video");
   }
 
-  if (oldPublicId) {
+  if (clientThumbnail && oldPublicId) {
     const cleanExistingFiles = await deleteFromCloudinary(
       oldPublicId,
       oldResourceType
@@ -375,13 +388,11 @@ const getMyVideos = asyncHandler(async (req, res) => {
   const pipeLine = [];
 
   //sort by user
-  if (userId && typeof userId === "string") {
-    pipeLine.push({
-      $match: {
-        owner: new mongoose.Types.ObjectId(userId),
-      },
-    });
-  }
+  pipeLine.push({
+    $match: {
+      owner: new mongoose.Types.ObjectId(userId),
+    },
+  });
 
   //results of search query
   if (query && typeof query === "string") {

@@ -41,7 +41,8 @@ Fields marked `file` are multipart file parts.
 
 | Method + path | Auth | Input / purpose |
 | --- | --- | --- |
-| `GET /` | auth | Published videos; query: `page`, `limit` (10–50), `query`, `userId`, `sortBy` (`duration`, `views`, `createdAt`), `sortType` (`asc` or `desc`). Paginated. |
+| `GET /` | auth | Published videos; query: `page`, `limit` (10–50), `query`, `userId` (filter by channel), `sortBy` (`duration`, `views`, `createdAt`), `sortType` (`asc` or `desc`). Paginated. |
+| `GET /my-channel` | auth | Current user's videos, including unpublished videos; query: `page`, `limit`, `query`, `sortBy`, `sortType`. Paginated. |
 | `POST /` | auth | Multipart: `title`, `description`, `videoFile` and `thumbnail` (files; both required). |
 | `GET /:videoId` | auth | Fetch published video; owner may fetch an unpublished one. |
 | `PATCH /:videoId` | auth | Multipart: at least one of `title`, `description`, `thumbnail` (file); owner only. |
