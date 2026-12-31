@@ -14,7 +14,7 @@ const toggleSubscription = asyncHandler(async (req, res) => {
   const subscriber = req.user._id;
   const subscription = await Subscription.findOne({
     subscriber,
-    channelId,
+    channel: channelId,
   });
   if (subscription) {
     const deleted = await Subscription.deleteOne({ _id: subscription._id });
