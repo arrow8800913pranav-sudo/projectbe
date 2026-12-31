@@ -5,6 +5,7 @@ import {
   updateTweet,
   deleteTweet,
   retrieveSubscribedTweets,
+  retriveAllTweets,
 } from "../controllers/tweet.controller.js";
 import { toggleTweetLike } from "../controllers/like.controller.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
@@ -18,6 +19,8 @@ router.route("/:tweetId").patch(verifyJWT, updateTweet);
 router.route("/:tweetId").delete(verifyJWT, deleteTweet);
 
 router.route("/retrieveSubscribed").get(verifyJWT, retrieveSubscribedTweets);
+
+router.route("/retrieveAllTweets").get(verifyJWT, retriveAllTweets);
 
 router.route("/:userId").get(verifyJWT, getUserTweets);
 

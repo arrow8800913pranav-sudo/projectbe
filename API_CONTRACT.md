@@ -65,6 +65,7 @@ Fields marked `file` are multipart file parts.
 | Method + path | Auth | Input / purpose |
 | --- | --- | --- |
 | `POST /` | auth | JSON: `rawContent` (non-empty; max 500 chars). |
+| `GET /retrieveAllTweets` | auth | Query `page`, `limit` (max 50), optional `query`; paginated tweets with author details. |
 | `GET /retrieveSubscribed` | auth | Tweets from subscribed channels, newest first. |
 | `GET /:userId` | auth | List a user's tweets. |
 | `PATCH /:tweetId` | auth | JSON: `rawContent` (non-empty); owner only. |
