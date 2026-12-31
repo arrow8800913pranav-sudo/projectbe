@@ -54,8 +54,10 @@ Fields marked `file` are multipart file parts.
 
 | Method + path | Auth | Input / purpose |
 | --- | --- | --- |
-| `GET /:videoId` | auth | Query `page`, `limit` (max 100); paginated comments. |
-| `POST /` | auth | JSON: `videoId`, `rawContent` (non-empty; max 200 chars). |
+| `GET /video/:videoId` | auth | Query `page`, `limit` (max 100); paginated video comments. |
+| `GET /tweet/:tweetId` | auth | Query `page`, `limit` (max 100); paginated tweet comments. |
+| `POST /video` | auth | JSON: `videoId`, `rawContent` (non-empty; max 200 chars). |
+| `POST /tweet` | auth | JSON: `tweetId`, `rawContent` (non-empty; max 200 chars). |
 | `PATCH /` | auth | JSON: `commentId`, `rawContent` (non-empty; max 200 chars); owner only. |
 | `DELETE /:commentId` | auth | Delete own comment. |
 | `POST /toggleLike/:commentId` | auth | Toggle current user's like. |
@@ -86,7 +88,7 @@ Fields marked `file` are multipart file parts.
   token fields are private. Media values contain `url`, `public_id`, `resource_type`.
 - **Video:** `title`, `description`, `videoFile`, `thumbnail`, `duration`, `views`,
   `isPublished`, `owner` (User).
-- **Comment:** `content`, `video` (Video), `owner` (User).
+- **Comment:** `content`, exactly one of `video` (Video) or `tweet` (Tweet), `owner` (User).
 - **Tweet:** `content`, `owner` (User).
 - **Subscription:** `subscriber` and `channel` (both User references).
 - **Like:** `likedBy` (User) and exactly one of `video`, `comment`, `tweet`.

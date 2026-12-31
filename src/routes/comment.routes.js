@@ -2,17 +2,23 @@ import { Router } from "express";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 import {
   getVideoComments,
-  addComment,
+  addVideoComment,
   updateComment,
   deleteComment,
+  getTweetComments,
+  addTweetComment,
 } from "../controllers/comment.controller.js";
 import { toggleCommentLike } from "../controllers/like.controller.js";
 
 const router = Router();
 
-router.route("/:videoId").get(verifyJWT, getVideoComments);
+router.route("/video/:videoId").get(verifyJWT, getVideoComments);
 
-router.route("/").post(verifyJWT, addComment);
+router.route("/tweet/:tweetId").get(verifyJWT, getTweetComments);
+
+router.route("/video").post(verifyJWT, addVideoComment);
+
+router.route("/tweet").post(verifyJWT, addTweetComment);
 
 router.route("/").patch(verifyJWT, updateComment);
 
