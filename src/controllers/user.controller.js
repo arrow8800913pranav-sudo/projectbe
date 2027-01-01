@@ -8,6 +8,7 @@ import {
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
+import logger from "../utils/logger.js";
 
 const options = {
   secure: true,
@@ -56,13 +57,14 @@ const registerUser = asyncHandler(async (req, res) => {
   }
 
   const uploadedAvatar = await uploadOnCloudinary(email, avatarLocalPath);
+
+  if (!uploadedAvatar) {
+    throw new ApiError(500, "Avatar upload failed");
+  }
+
   const coverImage = coverLocalPath
     ? await uploadOnCloudinary(email, coverLocalPath)
     : null;
-
-  if (!uploadedAvatar) {
-    throw new ApiError(400, "Avatar upload failed");
-  }
 
   const user = await User.create({
     fullname,
@@ -77,7 +79,7 @@ const registerUser = asyncHandler(async (req, res) => {
     coverImage: {
       url: coverImage?.url || "",
       public_id: coverImage?.public_id,
-      resource_type: coverImage.resource_type,
+      resource_type: coverImage?.resource_type,
     },
   });
 
@@ -90,12 +92,15 @@ const registerUser = asyncHandler(async (req, res) => {
       uploadedAvatar.public_id,
       uploadedAvatar.resource_type
     );
-    await deleteFromCloudinary(coverImage.public_id, coverImage.resource_type);
+    await deleteFromCloudinary(
+      coverImage?.public_id,
+      coverImage?.resource_type
+    );
     throw new ApiError(500, "Something went wrong while registering the user");
   }
 
   return res
-    .status(200)
+    .status(201)
     .json(new ApiResponse(201, "User created successfully", createdUser));
 });
 
@@ -155,11 +160,6 @@ const logoutUser = asyncHandler(async (req, res) => {
       returnDocument: "after",
     }
   );
-
-  // const options = {
-  //   httpOnly: true,
-  //   secure: true,
-  // };
 
   return res
     .status(200)
