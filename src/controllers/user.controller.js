@@ -238,19 +238,61 @@ const getCurrentUser = asyncHandler(async (req, res) => {
 });
 
 const updateUserDetails = asyncHandler(async (req, res) => {
-  const { fullname, email } = req.body;
+  const { fullname, email, username } = req.body;
 
-  if (!fullname || !email) {
-    throw new ApiError(400, "fullname and email is required");
+  if (!fullname && !email && !username) {
+    throw new ApiError(400, "at least field is required");
   }
 
-  const user = await User.findByIdAndUpdate(
-    req.user?._id,
-    {
-      $set: { fullname, email },
-    },
-    { returnDocument: "after" }
-  ).select("-password");
+  const userId = req.user._id;
+  const [existingEmail, existingUsername] = await Promise.all([
+    email
+      ? User.exists({ _id: { $ne: userId }, email })
+      : Promise.resolve(null),
+    username
+      ? User.exists({ _id: { $ne: userId }, username })
+      : Promise.resolve(null),
+  ]);
+
+  if (existingEmail) {
+    throw new ApiError(409, "Email already exists");
+  }
+  if (existingUsername) {
+    throw new ApiError(409, "Username already exists");
+  }
+
+  const fieldsToUpdate = {
+    fullname,
+    email,
+    username,
+  };
+  const setPayload = Object.fromEntries(
+    Object.entries(fieldsToUpdate).filter(([, value]) => {
+      value != null && value !== "";
+    })
+  );
+
+  let user;
+  try {
+    user = await User.findByIdAndUpdate(
+      userId,
+      {
+        $set: setPayload,
+      },
+      { returnDocument: "after", runValidators: true }
+    );
+  } catch (error) {
+    logger.error({ error }, "[UserController]: Error while updating user");
+    if (error?.code ?? error.errorResponse.code === 11000) {
+      const field = Object.keys(error.keyPattern)[0];
+      const value = error.keyValue[field];
+      throw new ApiError(409, `${field}: ${value} is already taken`);
+    }
+    throw new ApiError(500, "Error while updating user");
+  }
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
 
   return res
     .status(200)
@@ -459,7 +501,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         "watch history fetched successfully",
-        user[0].watchHistory
+        user.watchhistory
       )
     );
 });
