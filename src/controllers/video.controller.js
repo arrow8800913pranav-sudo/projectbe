@@ -571,6 +571,44 @@ const getAllSubscribedVideos = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, "Videos for user fetched successfully", result));
 });
 
+const toggleFromWatchList = asyncHandler(async (req, res) => {
+  const { isAdd, videoId } = req.params;
+  if (isAdd !== "add" && isAdd !== "delete") {
+    throw new ApiError(400, "Action must be add or delete");
+  }
+  if (!videoId || !isValidObjectId(videoId)) {
+    throw new ApiError(400, "Valid videoid is required");
+  }
+
+  const video = await Video.findById(videoId);
+  if (!video) {
+    throw new ApiError(404, "Video not found");
+  }
+
+  const userId = req.user._id;
+  const update =
+    isAdd === "add"
+      ? { $addToSet: { watchhistory: videoId } }
+      : { $pull: { watchhistory: videoId } };
+  const user = await User.findByIdAndUpdate(userId, update, {
+    returnDocument: "after",
+  }).select("watchhistory");
+
+  if (!user) {
+    throw new ApiError(404, "user not found");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        "toggle video history from user's watchhistory",
+        user
+      )
+    );
+});
+
 export {
   getAllPublishedVideos,
   publishAVideo,
@@ -580,4 +618,5 @@ export {
   togglePublishStatus,
   getMyVideos,
   getAllSubscribedVideos,
+  toggleFromWatchList,
 };

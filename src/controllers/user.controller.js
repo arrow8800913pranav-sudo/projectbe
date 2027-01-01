@@ -445,50 +445,14 @@ const getUserChannelDetails = asyncHandler(async (req, res) => {
 });
 
 const getWatchHistory = asyncHandler(async (req, res) => {
-  const user = await User.aggregate([
-    {
-      $match: {
-        _id: new mongoose.Types.ObjectId(req.user._id),
-      },
-    },
-    {
-      $lookup: {
-        from: "videos",
-        localfield: "watchHistory",
-        foreignField: "_id",
-        as: "watchHistory",
-        pipeline: [
-          {
-            $lookup: {
-              from: "users",
-              localfield: "owner",
-              foreignField: "_id",
-              as: "owner",
-              pipeline: [
-                {
-                  $project: {
-                    fullname: 1,
-                    username: 1,
-                    avatar: 1,
-                  },
-                },
-              ],
-            },
-          },
-          {
-            $lookup: {
-              $addFields: {
-                owner: {
-                  $first: "$owner",
-                },
-              },
-            },
-          },
-        ],
-      },
-    },
-  ]);
-
+  const userId = req.user._id;
+  const user = await User.findById(userId)
+    .select("watchhistory")
+    .populate("watchhistory");
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+  logger.info({ user }, "[UserController]: User watchhistory fetched");
   return res
     .status(200)
     .json(

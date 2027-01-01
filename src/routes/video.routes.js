@@ -9,8 +9,12 @@ import {
   getAllPublishedVideos,
   getMyVideos,
   getAllSubscribedVideos,
+  toggleFromWatchList,
 } from "../controllers/video.controller.js";
-import { toggleVideoLike } from "../controllers/like.controller.js";
+import {
+  getLikedVideos,
+  toggleVideoLike,
+} from "../controllers/like.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
 
 const router = Router();
@@ -40,10 +44,14 @@ router.route("/my-channel").get(verifyJWT, getMyVideos);
 
 router.route("/subscribed-videos").get(verifyJWT, getAllSubscribedVideos);
 
+router.route("/liked-videos").get(verifyJWT, getLikedVideos);
+
 router.route("/:videoId").get(verifyJWT, getVideoById);
 
 router.route("/toggle-publish/:videoId").patch(verifyJWT, togglePublishStatus);
 
 router.route("/toggleLike/:videoId").post(verifyJWT, toggleVideoLike);
+
+router.route("/:isAdd/:videoId").patch(verifyJWT, toggleFromWatchList);
 
 export default router;

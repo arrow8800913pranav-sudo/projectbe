@@ -53,8 +53,8 @@ router
   .route("/cover-image")
   .patch(verifyJWT, upload.single("coverImage"), updateCoverImage);
 
-router.route("/:username").get(verifyJWT, getUserChannelDetails);
-
 router.route("/watch-history").get(verifyJWT, getWatchHistory);
+
+router.route("/:username").get(verifyJWT, getUserChannelDetails);
 
 export default router;
