@@ -268,7 +268,7 @@ const updateUserDetails = asyncHandler(async (req, res) => {
   };
   const setPayload = Object.fromEntries(
     Object.entries(fieldsToUpdate).filter(([, value]) => {
-      value != null && value !== "";
+      return value != null && value !== "";
     })
   );
 
@@ -280,7 +280,7 @@ const updateUserDetails = asyncHandler(async (req, res) => {
         $set: setPayload,
       },
       { returnDocument: "after", runValidators: true }
-    );
+    ).select("-password -refreshToken");
   } catch (error) {
     logger.error({ error }, "[UserController]: Error while updating user");
     if (error?.code ?? error.errorResponse.code === 11000) {
