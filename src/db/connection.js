@@ -5,7 +5,7 @@ import logger from "../utils/logger.js";
 const connectDB = async () => {
   try {
     const connectionInstance = await mongoose.connect(
-      `${process.env.CONNECTION_STRING}/${DB_NAME}`
+      `${process.env.CONNECTION_STRING}`
     );
     logger.info(
       `MongoDB connected with Host Name: ${connectionInstance.connection.host}`
