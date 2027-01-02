@@ -13,6 +13,7 @@ import logger from "../utils/logger.js";
 const options = {
   secure: true,
   httponly: true,
+  sameSite: 'none',
 };
 
 const generateAccessRefreshToken = async (userId) => {
